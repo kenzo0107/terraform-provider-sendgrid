@@ -46,8 +46,13 @@ func (v allowListEntryValidator) ValidateString(ctx context.Context, req validat
 	}
 
 	ip := req.ConfigValue.ValueString()
-	if _, ok := parseAllowListIP(ip); !ok {
+	prefix, ok := parseAllowListIP(ip)
+	if !ok {
 		resp.Diagnostics.AddAttributeError(req.Path, "Invalid allow list entry", fmt.Sprintf("%q %s.", ip, v.Description(ctx)))
+		return
+	}
+	if prefix.Bits() == 0 {
+		resp.Diagnostics.AddAttributeError(req.Path, "Invalid allow list entry", fmt.Sprintf("%q covers every address. SendGrid accepts it but then allows no one, locking the account out.", ip))
 	}
 }
 
@@ -416,7 +421,7 @@ func (r *ipAccessManagementAllowListResource) addIPs(ctx context.Context, toAdd 
 	if err != nil {
 		diags.AddError(
 			"Adding IPs to the allow list",
-			fmt.Sprintf("The IPs were added, but the response could not be matched to the configuration: %s. Import the resource to manage them.", err),
+			fmt.Sprintf("The IPs were added, but the response could not be matched to the configuration: %s. Remove the resource from state if it is already there, then import it with every address it should manage.", err),
 		)
 		return nil, diags
 	}

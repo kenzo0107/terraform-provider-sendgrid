@@ -240,6 +240,7 @@ func TestIPAccessManagementAllowListResource_RejectsInvalidIPs(t *testing.T) {
 	for _, ips := range [][]string{
 		{}, {"example.com"}, {"192.0.2.256"}, {"192.0.2.1/33"}, {"2001:db8::1"}, {"192.0.2"},
 		{"10.*.5.*"}, {"*.1.2.3"}, {"10.*.*.*/8"}, {"192.168.100.14/24"}, {" 192.0.2.1"},
+		{"0.0.0.0/0"}, {"*.*.*.*"}, {"192.0.2.10", "0.0.0.0/0"},
 	} {
 		resource.UnitTest(t, resource.TestCase{
 			ProtoV6ProviderFactories: fakeAllowListProviderFactories(t, api),
