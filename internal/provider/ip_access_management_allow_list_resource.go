@@ -52,7 +52,7 @@ func (v allowListEntryValidator) ValidateString(ctx context.Context, req validat
 		return
 	}
 	if prefix.Bits() == 0 {
-		resp.Diagnostics.AddAttributeError(req.Path, "Invalid allow list entry", fmt.Sprintf("%q covers every address. SendGrid accepts it but then allows no one, locking the account out.", ip))
+		resp.Diagnostics.AddAttributeError(req.Path, "Invalid allow list entry", fmt.Sprintf("%q covers every address and is not supported.", ip))
 	}
 }
 
@@ -92,6 +92,7 @@ Behavior:
 
 - All new addresses are sent in a single request, so the list never holds only part of the configured addresses.
 - On update, new addresses are added before removed addresses are deleted.
+- Use one resource per account. If two resources list the same address, each can pass its conflict check before the other adds it, after which both track the same rule and destroying either removes the address from the other.
 - The resource manages only the addresses it added or imported. Addresses added in the UI or by another resource are left untouched. Listing one of them in ` + "`ips`" + ` fails instead of taking it over. To manage such an address, import the resource with every address it should manage.
 - Removing an address from ` + "`ips`" + ` or destroying the resource removes it from the allow list. Removing the last address does not deny all access: SendGrid accepts the request and leaves the allow list empty, as it was before the first address was added.
 		`,
