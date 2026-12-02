@@ -194,7 +194,8 @@ type ssoTeammateResourceModel struct {
 }
 
 // isSubuserAccessForbidden reports whether err is the 403 that GET /v3/teammates/{name}/subuser_access
-// returns to accounts that cannot use Subusers (for example, a Subuser account itself).
+// returns to accounts that cannot use Subusers (for example, a Subuser account itself), or to API keys
+// without subusers.* scopes.
 // SendGrid returns {"message": "..."} for it, which the client turns into an error carrying the HTTP
 // status code. Other 403 responses that come back as {"errors": [...]} are plain errors without a status
 // code, so they are not matched and keep failing as before.
@@ -223,7 +224,9 @@ func subuserAccessSkippedWarning(email string) (string, string) {
 	return "SSO teammate subuser access was not read",
 		fmt.Sprintf("SendGrid returned 403 Forbidden for the subuser access of %q, so it was treated as having no subuser access. "+
 			"If this teammate has subuser access, the state does not reflect it. "+
-			"This happens on accounts that cannot use Subusers, such as a Subuser account.", email)
+			"This happens on accounts that cannot use Subusers, such as a Subuser account, and with API keys "+
+			"without subusers.* scopes on accounts that use Subusers. In the latter case, add those scopes to "+
+			"the API key so that subuser access is read.", email)
 }
 
 func (r *ssoTeammateResource) Metadata(ctx context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
