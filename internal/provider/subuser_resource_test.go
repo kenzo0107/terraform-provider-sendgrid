@@ -20,6 +20,7 @@ func TestAccSubuserResource(t *testing.T) {
 
 	username := fmt.Sprintf("test-acc-%s", acctest.RandString(16))
 	email := fmt.Sprintf("test-acc-%s@example.com", acctest.RandString(16))
+	overlappingEmail := fmt.Sprintf("test-acc-%s@example.com", acctest.RandString(16))
 	password := fmt.Sprintf("test-acc-%s", acctest.RandString(16))
 
 	resource.Test(t, resource.TestCase{
@@ -28,13 +29,14 @@ func TestAccSubuserResource(t *testing.T) {
 		Steps: []resource.TestStep{
 			// Create and Read testing
 			{
-				Config: testAccSubuserResourceConfig(username, email, password, escapesStrings(ips)),
+				Config: testAccSubuserResourceConfig(username, email, overlappingEmail, password, escapesStrings(ips)),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttrSet(resourceName, "id"),
 					resource.TestCheckResourceAttr(resourceName, "username", username),
 					resource.TestCheckResourceAttr(resourceName, "email", email),
 					resource.TestCheckResourceAttr(resourceName, "password", password),
 					resource.TestCheckTypeSetElemAttr(resourceName, "ips.*", ips[0]),
+					resource.TestCheckResourceAttr("sendgrid_subuser.overlapping", "username", username+"-test"),
 				),
 			},
 			// ImportState testing.
@@ -55,7 +57,7 @@ func TestAccSubuserResource(t *testing.T) {
 			},
 			// Update and Read testing
 			{
-				Config: testAccSubuserResourceConfig(username, email, password, escapesStrings(ips)),
+				Config: testAccSubuserResourceConfig(username, email, overlappingEmail, password, escapesStrings(ips)),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttrSet(resourceName, "id"),
 					resource.TestCheckResourceAttr(resourceName, "username", username),
@@ -68,15 +70,22 @@ func TestAccSubuserResource(t *testing.T) {
 	})
 }
 
-func testAccSubuserResourceConfig(username, email, password string, ips []string) string {
+func testAccSubuserResourceConfig(username, email, overlappingEmail, password string, ips []string) string {
 	return fmt.Sprintf(`
 resource "sendgrid_subuser" "test" {
 	username = "%[1]s"
 	email    = "%[2]s"
-	password = "%[3]s"
-	ips      = %[4]s
+	password = "%[4]s"
+	ips      = %[5]s
 }
-`, username, email, password, ips)
+
+resource "sendgrid_subuser" "overlapping" {
+	username = "%[1]s-test"
+	email    = "%[3]s"
+	password = "%[4]s"
+	ips      = %[5]s
+}
+`, username, email, overlappingEmail, password, ips)
 }
 
 func escapesStrings(x []string) (y []string) {
