@@ -229,12 +229,7 @@ func (r *subuserResource) Read(ctx context.Context, req resource.ReadRequest, re
 
 	username := state.Username.ValueString()
 
-	subusers, err := r.client.GetSubusers(ctx, &sendgrid.InputGetSubusers{
-		Username:      username,
-		Limit:         1,
-		Offset:        0,
-		IncludeRegion: true,
-	})
+	subuser, err := findSubuserByUsername(ctx, r.client, username)
 	if err != nil {
 		resp.Diagnostics.AddError(
 			"Reading subuser",
@@ -242,15 +237,11 @@ func (r *subuserResource) Read(ctx context.Context, req resource.ReadRequest, re
 		)
 		return
 	}
-	if len(subusers) == 0 {
-		resp.Diagnostics.AddError(
-			"Importing subuser",
-			fmt.Sprintf("Not found subuser, username: %s", username),
-		)
+	if subuser == nil {
+		resp.State.RemoveResource(ctx)
 		return
 	}
 
-	subuser := subusers[0]
 	state.ID = types.Int64Value(subuser.ID)
 	state.Email = types.StringValue(subuser.Email)
 	state.Region = types.StringValue(subuser.Region)
@@ -321,12 +312,7 @@ func (r *subuserResource) ImportState(ctx context.Context, req resource.ImportSt
 
 	resource.ImportStatePassthroughID(ctx, path.Root("username"), req, resp)
 
-	subusers, err := r.client.GetSubusers(ctx, &sendgrid.InputGetSubusers{
-		Username:      username,
-		Limit:         1,
-		Offset:        0,
-		IncludeRegion: true,
-	})
+	subuser, err := findSubuserByUsername(ctx, r.client, username)
 	if err != nil {
 		resp.Diagnostics.AddError(
 			"Importing subuser",
@@ -334,7 +320,7 @@ func (r *subuserResource) ImportState(ctx context.Context, req resource.ImportSt
 		)
 		return
 	}
-	if len(subusers) == 0 {
+	if subuser == nil {
 		resp.Diagnostics.AddError(
 			"Importing subuser",
 			fmt.Sprintf("Not found subuser, username: %s", username),
@@ -342,7 +328,6 @@ func (r *subuserResource) ImportState(ctx context.Context, req resource.ImportSt
 		return
 	}
 
-	subuser := subusers[0]
 	data = subuserResourceModel{
 		ID:       types.Int64Value(subuser.ID),
 		Username: types.StringValue(subuser.Username),
@@ -355,5 +340,35 @@ func (r *subuserResource) ImportState(ctx context.Context, req resource.ImportSt
 	resp.Diagnostics.Append(resp.State.Set(ctx, &data)...)
 	if resp.Diagnostics.HasError() {
 		return
+	}
+}
+
+const subuserListPageSize = 100
+
+// The username filter of GET /v3/subusers matches as a substring, so the
+// first result is not necessarily the requested subuser.
+func findSubuserByUsername(ctx context.Context, client *sendgrid.Client, username string) (*sendgrid.Subuser, error) {
+	for offset := 0; ; {
+		subusers, err := client.GetSubusers(ctx, &sendgrid.InputGetSubusers{
+			Username:      username,
+			Limit:         subuserListPageSize,
+			Offset:        offset,
+			IncludeRegion: true,
+		})
+		if err != nil {
+			return nil, err
+		}
+		for _, s := range subusers {
+			if s.Username == username {
+				return s, nil
+			}
+		}
+		// Advance by the returned count and stop only on an empty page: the API
+		// documents no maximum for limit, so a short page does not prove it is
+		// the last.
+		if len(subusers) == 0 {
+			return nil, nil
+		}
+		offset += len(subusers)
 	}
 }
